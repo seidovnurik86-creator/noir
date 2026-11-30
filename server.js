@@ -56,19 +56,6 @@ async function jamendo(params) {
   if (data.headers?.status !== 'success') throw new Error(data.headers?.error_message || 'Jamendo catalog error');
   return data.results || [];
 }
-async function itunesSearch(query) {
-  const url = new URL('https://itunes.apple.com/search');
-  url.searchParams.set('term', query); url.searchParams.set('entity', 'song'); url.searchParams.set('limit', '25'); url.searchParams.set('media', 'music');
-  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error(`iTunes returned ${response.status}`);
-  const data = await response.json();
-  return (data.results || []).map(t => ({
-    id: `itunes-${t.trackId}`, source: 'iTunes Preview', name: t.trackName, artist_name: t.artistName,
-    album_name: t.collectionName || 'Single', album_image: (t.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
-    duration: Math.round((t.trackTimeMillis || 0) / 1000), audio: t.previewUrl || null, preview_available: Boolean(t.previewUrl),
-    audiodownload_allowed: false, audiodownload: null, release_year: t.releaseDate ? String(t.releaseDate).slice(0, 4) : null, genre: t.primaryGenreName || null
-  }));
-}
 const YTM_SEARCH_URL = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
 async function youtubeMusicSearch(query) {
   const body = { query, context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20261120.01.00', hl: 'en', gl: 'US' } } };
@@ -105,57 +92,42 @@ async function suggestApi(req, res, query) {
   if (!rateLimit(req, res, 'suggest', 45)) return;
   const q = cleanQuery(query);
   if (q.length < 2) return sendJson(res, 200, { suggestions: [] });
-  const key = `suggest:${q.toLowerCase()}`;
+  const key = `suggest:ytm:${q.toLowerCase()}`;
   const cached = getCached(key);
-  if (cached) return sendJson(res, 200, { suggestions: cached, cached: true, catalogs: ['YouTube Music', 'Jamendo', 'iTunes'] });
-  const [yr, jr, ir] = await Promise.allSettled([youtubeMusicSearch(q), jamendo({ search: q, limit: '8' }), itunesSearch(q)]);
-  const suggestions = [];
-  const seen = new Set();
-  const add = (track) => {
-    const title = String(track?.name || '').trim();
-    const artist = String(track?.artist_name || '').trim();
-    if (!title) return;
-    const fingerprint = trackFingerprint({ name: title, artist_name: artist });
-    if (seen.has(fingerprint)) return;
-    seen.add(fingerprint);
-    suggestions.push({
-      title, artist, album: String(track.album_name || 'Single'),
-      cover: String(track.album_image || track.image || ''),
-      source: String(track.source || 'Catalog'),
-      query: `${title} ${artist}`.trim()
-    });
-  };
-  if (yr.status === 'fulfilled') yr.value.forEach(add);
-  if (jr.status === 'fulfilled') jr.value.forEach(track => add({ ...track, source: 'Jamendo' }));
-  if (ir.status === 'fulfilled') ir.value.forEach(add);
-  // Rank mixed-source suggestions by the user's actual query instead of
-  // preserving the source order (which otherwise favors whichever API is first).
-  const result = rankTracks(q, suggestions).slice(0, 7);
-  if (!result.length && yr.status === 'rejected' && jr.status === 'rejected' && ir.status === 'rejected') return sendJson(res, 502, { error: 'Suggestion catalogs unavailable.' });
-  setCached(key, result);
-  sendJson(res, 200, { suggestions: result, catalogs: [yr.status === 'fulfilled' ? 'YouTube Music' : null, jr.status === 'fulfilled' ? 'Jamendo' : null, ir.status === 'fulfilled' ? 'iTunes' : null].filter(Boolean) });
+  if (cached) return sendJson(res, 200, { suggestions: cached, cached: true, catalogs: ['YouTube Music'] });
+  try {
+    const tracks = await youtubeMusicSearch(q);
+    const suggestions = tracks.slice(0, 7).map(track => ({
+      title: track.name,
+      artist: track.artist_name,
+      album: track.album_name,
+      cover: track.album_image,
+      source: 'YouTube Music',
+      query: `${track.name} ${track.artist_name}`.trim()
+    }));
+    setCached(key, suggestions);
+    return sendJson(res, 200, { suggestions, catalogs: ['YouTube Music'] });
+  } catch (error) {
+    console.error('YouTube Music suggestions failed:', error?.message || error);
+    return sendJson(res, 502, { error: 'YouTube Music search is temporarily unavailable. Try again shortly.' });
+  }
 }
 async function searchApi(req, res, query) {
   if (!rateLimit(req, res, 'search', 30)) return;
   const q = cleanQuery(query);
   if (!q) return sendJson(res, 400, { error: 'Enter a song or artist to search.' });
-  const key = q.toLowerCase(); const cached = getCached(key);
-  if (cached) return sendJson(res, 200, { results: cached, cached: true, catalogs: ['YouTube Music', 'Jamendo', 'iTunes'] });
-  const [yr, jr, ir] = await Promise.allSettled([youtubeMusicSearch(q), jamendo({ search: q }), itunesSearch(q)]);
-  const ytTracks = yr.status === 'fulfilled' ? yr.value : [];
-  const jamTracks = jr.status === 'fulfilled' ? jr.value.map(t => ({ ...t, source: 'Jamendo', preview_available: Boolean(t.audio), release_year: t.releasedate ? String(t.releasedate).slice(0, 4) : null, genre: t.musicinfo?.tags?.genres?.[0] || null })) : [];
-  const itTracks = ir.status === 'fulfilled' ? ir.value : [];
-  const seen = new Set();
-  const deduped = [...ytTracks, ...jamTracks, ...itTracks].filter(t => {
-    const fingerprint = trackFingerprint(t);
-    if (seen.has(fingerprint)) return false; seen.add(fingerprint); return true;
-  });
-  const results = rankTracks(q, deduped).slice(0, 45);
-  if (!results.length && yr.status === 'rejected' && jr.status === 'rejected' && ir.status === 'rejected') return sendJson(res, 502, { error: 'Both music catalogs are temporarily unavailable. Please try again.' });
-  setCached(key, results);
-  const catalogs = [yr.status === 'fulfilled' ? 'YouTube Music' : null, jr.status === 'fulfilled' ? 'Jamendo' : null, ir.status === 'fulfilled' ? 'iTunes' : null].filter(Boolean);
-  const warnings = [yr.status === 'rejected' ? 'YouTube Music unavailable' : null, jr.status === 'rejected' ? 'Jamendo unavailable' : null, ir.status === 'rejected' ? 'iTunes unavailable' : null].filter(Boolean);
-  sendJson(res, 200, { results, cached: false, catalogs, warnings });
+  const key = `ytm:${q.toLowerCase()}`;
+  const cached = getCached(key);
+  if (cached) return sendJson(res, 200, { results: cached, cached: true, catalogs: ['YouTube Music'] });
+  try {
+    const results = await youtubeMusicSearch(q);
+    if (!results.length) return sendJson(res, 200, { results: [], catalogs: ['YouTube Music'], warnings: [] });
+    setCached(key, results);
+    return sendJson(res, 200, { results, cached: false, catalogs: ['YouTube Music'], warnings: [] });
+  } catch (error) {
+    console.error('YouTube Music search failed:', error?.message || error);
+    return sendJson(res, 502, { error: 'YouTube Music search is temporarily unavailable. Try again shortly.' });
+  }
 }
 const JAMENDO_AUDIO_HOSTS = ['jamendo.com'];
 const JAMENDO_IMAGE_HOSTS = ['jamendo.com', 'imgjam.com'];
@@ -228,7 +200,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.startsWith('/api/')) { res.writeHead(405); return res.end(); }
       return await serveStatic(req, res, url.pathname, true);
     }
-    if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'NOIR', version: '1.0.0' });
+    if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'NOIR', version: '0.6.0' });
     if (url.pathname === '/api/search') return await searchApi(req, res, url.searchParams.get('q'));
     if (url.pathname === '/api/suggest') return await suggestApi(req, res, url.searchParams.get('q'));
     const match = url.pathname.match(/^\/api\/download\/([^/]+)$/); if (match) return await downloadApi(req, res, match[1]);
