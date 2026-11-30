@@ -8,7 +8,7 @@
     "test": "node --test"
   },
   "engines": {
-    "node": ">=22.22.2"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "dependencies": {
     "@distube/ytdl-core": "^5.2.1"
