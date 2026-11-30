@@ -23,7 +23,8 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 function rateLimit(req, res, bucketName, limit, windowMs = 60_000) {
-  const ip = req.socket.remoteAddress || 'unknown';
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip = forwarded || req.socket.remoteAddress || 'unknown';
   const key = `${bucketName}:${ip}`;
   const now = Date.now();
   let bucket = rateBuckets.get(key);
@@ -82,28 +83,56 @@ async function youtubeMusicSearch(query) {
   const tracks = [];
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
-    if (node.musicResponsiveListItemRenderer || node.musicTwoRowItemRenderer || node.videoRenderer) {
-      const r = node.musicResponsiveListItemRenderer || node.musicTwoRowItemRenderer || node.videoRenderer;
+    if (node.musicResponsiveListItemRenderer || node.videoRenderer) {
+      const r = node.musicResponsiveListItemRenderer || node.videoRenderer;
       const flex = r.flexColumns || [];
       const titleRuns = flex[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || r.title?.runs || [];
       const title = titleRuns.map(x => x.text || '').join('').trim() || r.title?.simpleText || '';
       const secondRuns = flex[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || [];
-      const meta = secondRuns.map(x => x.text || '').join('').trim();
-      const artists = (r.subtitle?.runs || secondRuns).filter(x => x.navigationEndpoint?.browseEndpoint || x.text).map(x => x.text || '').filter(Boolean);
-      const artist = artists.filter(x => !/^\d{1,2}:\d{2}$/.test(x)).slice(0, 3).join(', ') || meta;
-      const album = artists.length > 2 ? artists.at(-1) : 'YouTube Music';
-      const durationText = Array.isArray(r.lengthText?.runs) ? r.lengthText.runs.map(x=>x.text||'').join('') : (r.lengthText?.simpleText || r.lengthText || '');
-      const dur = durationText.match(/(\d{1,2}:)?\d{1,2}:\d{2}/)?.[0] || durationText.match(/\d{1,2}:\d{2}/)?.[0] || '';
-      const seconds = dur ? dur.split(':').map(Number).reduce((a,v)=>a*60+v,0) : 0;
-      const videoId = r.videoId || r.navigationEndpoint?.watchEndpoint?.videoId || r.navigationEndpoint?.watchEndpoint?.videoId;
+      // Split "Song • Artist • Album • 3:45" into groups at the " • " separator runs.
+      const groups = []; let cur = '';
+      for (const run of secondRuns) {
+        const text = run.text || '';
+        if (text.trim() === '•') { if (cur.trim()) groups.push(cur.trim()); cur = ''; } else cur += text;
+      }
+      if (cur.trim()) groups.push(cur.trim());
+      const isType = /^(song|video|single|ep|album|playlist|artist)$/i.test(groups[0] || '');
+      const kind = isType ? groups.shift().toLowerCase() : '';
+      const dur = [...groups].reverse().find(g => /^(\d{1,2}:)?\d{1,2}:\d{2}$/.test(g)) || '';
+      const rest = groups.filter(g => g !== dur);
+      const artist = rest[0] || '';
+      const album = kind === 'song' && rest[1] ? rest[1] : 'YouTube Music';
+      const durationText = dur || (Array.isArray(r.lengthText?.runs) ? r.lengthText.runs.map(x=>x.text||'').join('') : (r.lengthText?.simpleText || ''));
+      const durMatch = durationText.match(/(\d{1,2}:)?\d{1,2}:\d{2}/)?.[0] || '';
+      const seconds = durMatch ? durMatch.split(':').map(Number).reduce((acc,v)=>acc*60+v,0) : 0;
+      const videoId = r.videoId
+        || r.playlistItemData?.videoId
+        || titleRuns.find(x => x.navigationEndpoint?.watchEndpoint?.videoId)?.navigationEndpoint.watchEndpoint.videoId
+        || r.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId;
       const thumbs = r.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || r.thumbnail?.thumbnails || [];
       const thumb = thumbs.at(-1)?.url || '';
-      if (title && videoId && !tracks.some(t=>t.youtubeId===videoId)) tracks.push({ id: `ytm-${videoId}`, youtubeId: videoId, source: 'YouTube Music', name: title, artist_name: artist, album_name: album, album_image: thumb, duration: seconds, audio: null, preview_available: true, audiodownload_allowed: false, audiodownload: null });
+      if (title && /^[\w-]{11}$/.test(videoId || '') && !tracks.some(t=>t.youtubeId===videoId)) tracks.push({ id: `ytm-${videoId}`, youtubeId: videoId, source: 'YouTube Music', name: title, artist_name: artist, album_name: album, album_image: thumb, duration: seconds, audio: null, preview_available: true, audiodownload_allowed: false, audiodownload: null });
     }
     for (const [k,v] of Object.entries(node)) if (v && typeof v === 'object') walk(v);
   };
   walk(data);
   return tracks.slice(0, 35);
+}
+// TEMPORARY diagnostic: shows what YouTube Music actually returns to this server. Remove after debugging.
+async function debugSearchApi(req, res, query) {
+  if (!rateLimit(req, res, 'debug', 10)) return;
+  const q = cleanQuery(query) || 'daft punk';
+  try {
+    const body = { query: q, context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20261120.01.00', hl: 'en', gl: 'US' } } };
+    const response = await fetch(YTM_SEARCH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Origin': 'https://music.youtube.com', 'Referer': 'https://music.youtube.com/', 'User-Agent': 'Mozilla/5.0' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+    const text = await response.text();
+    let data = null; try { data = JSON.parse(text); } catch {}
+    const names = ['musicResponsiveListItemRenderer','musicTwoRowItemRenderer','videoRenderer','musicShelfRenderer','musicCardShelfRenderer','tabbedSearchResultsRenderer','messageRenderer'];
+    const counts = Object.fromEntries(names.map(n => [n, 0])); let first = null;
+    const walk = (node) => { if (!node || typeof node !== 'object') return; for (const n of names) if (node[n]) { counts[n]++; if (n === 'musicResponsiveListItemRenderer' && !first) first = node[n]; } for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v); };
+    if (data) walk(data);
+    sendJson(res, 200, { httpStatus: response.status, bytes: text.length, parsedJson: Boolean(data), topKeys: data ? Object.keys(data) : [], error: data?.error || null, counts, firstItemKeys: first ? Object.keys(first) : [], firstItem: first ? JSON.stringify(first).slice(0, 3000) : null, head: text.slice(0, 500) });
+  } catch (error) { sendJson(res, 200, { failed: String(error?.message || error) }); }
 }
 async function suggestApi(req, res, query) {
   if (!rateLimit(req, res, 'suggest', 45)) return;
@@ -137,7 +166,8 @@ async function searchApi(req, res, query) {
   if (cached) return sendJson(res, 200, { results: cached, cached: true, catalogs: ['YouTube Music'] });
   try {
     const results = await youtubeMusicSearch(q);
-    setCached(key, results);
+    if (!results.length) console.warn('YTM search parsed 0 tracks for query:', q);
+    else setCached(key, results);
     sendJson(res, 200, { results, cached: false, catalogs: ['YouTube Music'], warnings: [] });
   } catch (error) {
     console.error('YouTube Music search failed:', error?.message || error);
@@ -291,6 +321,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'NOIR', version: '0.5.0' });
     if (url.pathname === '/api/search') return await searchApi(req, res, url.searchParams.get('q'));
     const streamMatch = url.pathname.match(/^\/api\/stream\/([^/]+)$/); if (streamMatch) return await youtubeStreamApi(req, res, streamMatch[1]);
+    if (url.pathname === '/api/debug-search') return await debugSearchApi(req, res, url.searchParams.get('q'));
     if (url.pathname === '/api/suggest') return await suggestApi(req, res, url.searchParams.get('q'));
     const match = url.pathname.match(/^\/api\/download\/([^/]+)$/); if (match) return await downloadApi(req, res, match[1]);
     await serveStatic(req, res, url.pathname);
