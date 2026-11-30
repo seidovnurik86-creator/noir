@@ -1,16 +1,13 @@
 {
   "name": "noir-music-search",
-  "version": "0.5.0",
-  "description": "NOIR YouTube Music search and streaming player with licensed-track downloads and ID3 artwork",
+  "version": "0.6.0",
+  "description": "NOIR music search: YouTube Music catalog with the official YouTube embedded player, plus Jamendo licensed tracks with downloads and ID3 artwork",
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
   },
   "engines": {
-    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
-  },
-  "dependencies": {
-    "@distube/ytdl-core": "^5.2.1"
+    "node": "22.x"
   }
 }
