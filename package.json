@@ -1,0 +1,10 @@
+{
+  "name": "noir-music-search",
+  "version": "0.4.0",
+  "description": "NOIR music search, preview and artist-permitted MP3 downloads with embedded metadata and cover art",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080808">
+<title>NOIR — Music Search & Download</title>
+<style>
+:root{--bg:#080808;--panel:#131313;--text:#f4f4f4;--muted:#858585;--accent:#c6ff00;--line:#262626}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100vh;padding-bottom:125px}.app{max-width:900px;margin:auto;padding:25px 20px 44px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:48px}.brand{font-size:26px;font-weight:900;letter-spacing:.2em}.brand span{color:var(--accent)}.tag{font-size:10px;color:#777;letter-spacing:.16em;text-transform:uppercase}.hero h1{font-size:clamp(36px,9vw,66px);letter-spacing:-.06em;line-height:.98;margin:0 0 14px}.hero h1 em{font-style:normal;color:var(--accent)}.hero p{color:#8b8b8b;font-size:14px;margin:0 0 26px}.search{display:flex;gap:8px;padding:8px;background:#111;border:1px solid #292929;border-radius:15px}.search:focus-within{border-color:#666}.search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:white;padding:13px;font-size:16px}.search button{border:0;border-radius:10px;padding:0 21px;background:var(--accent);font-weight:850;cursor:pointer}.search button:disabled{opacity:.6}.search-wrap{position:relative}.suggestions{position:absolute;z-index:10;left:0;right:0;top:calc(100% + 7px);background:#151515;border:1px solid #2b2b2b;border-radius:13px;overflow:hidden;box-shadow:0 16px 36px #0009}.suggestions[hidden]{display:none}.suggestion{width:100%;display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center;padding:9px 12px;border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer}.suggestion:hover,.suggestion.active{background:#202020}.suggestion img{width:38px;height:38px;border-radius:6px;object-fit:cover;background:#222}.suggestion-title{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.suggestion-sub{font-size:10px;color:#888;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hint{font-size:11px;color:#606060;margin:10px 3px}.head{display:flex;justify-content:space-between;align-items:center;margin:37px 0 13px}.head h2{margin:0;font-size:12px;letter-spacing:.15em;text-transform:uppercase}.head span{font-size:11px;color:#777}.filters{display:flex;gap:8px;margin:0 0 12px}.filters[hidden]{display:none}.filter{border:1px solid #2b2b2b;background:#141414;color:#aaa;border-radius:999px;padding:8px 13px;font-size:11px;cursor:pointer}.filter.active{border-color:var(--accent);color:var(--accent)}.results{display:grid;gap:4px}.row{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:13px;align-items:center;padding:10px;border-radius:13px}.row:hover{background:#141414}.cover{width:54px;height:54px;border-radius:8px;object-fit:cover;background:#202020}.title{font-size:14px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sub{font-size:12px;color:#888;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.detail{font-size:10px;color:#666;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.source-pill{display:inline-block;border:1px solid #303030;border-radius:999px;padding:2px 6px;margin-right:5px;color:#aaa;font-size:9px;letter-spacing:.04em}.row .play:disabled{opacity:.35;cursor:not-allowed}.row .download:disabled{opacity:.4;cursor:wait}.actions{display:flex;align-items:center;gap:7px}.duration{font-size:11px;color:#777;margin-right:5px}.btn{height:36px;width:36px;border-radius:50%;border:1px solid #303030;background:#171717;color:#eee;display:grid;place-items:center;cursor:pointer}.btn:hover{border-color:var(--accent);color:var(--accent)}.btn.play{background:var(--accent);color:#111;border-color:var(--accent)}.btn.download{font-size:17px}.empty{padding:36px 16px;border:1px dashed #292929;border-radius:13px;text-align:center;color:#777;font-size:13px}.status{margin-top:19px;color:#666;font-size:11px;line-height:1.6}.player{position:fixed;bottom:0;left:0;right:0;background:#101010f2;backdrop-filter:blur(16px);border-top:1px solid #292929;z-index:5}.player-inner{max-width:900px;margin:auto;padding:12px 20px 15px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:17px;align-items:center}.now{display:flex;align-items:center;gap:10px;min-width:0}.now .cover{width:42px;height:42px}.nowtext{min-width:0}.nowtitle{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nowartist{font-size:11px;color:#888;margin-top:4px}.controls{display:flex;gap:13px;align-items:center}.control{border:0;background:none;color:#aaa;font-size:18px;cursor:pointer}.control.main{height:36px;width:36px;border-radius:50%;background:var(--accent);color:#111;font-weight:800}.control.active{color:var(--accent)}.progress-area{display:flex;gap:8px;align-items:center;min-width:0}.time{font-size:10px;color:#777;min-width:27px}.bar{height:4px;background:#333;border-radius:4px;flex:1;cursor:pointer;overflow:hidden}.fill{height:100%;width:0;background:var(--accent)}
+@media(max-width:620px){.app{padding:20px 15px 34px}.top{margin-bottom:36px}.tag{display:none}.row{grid-template-columns:48px minmax(0,1fr) auto;gap:10px;padding:9px 5px}.cover{width:48px;height:48px}.duration{display:none}.player-inner{grid-template-columns:minmax(0,1fr) auto;padding:10px 14px 13px;gap:9px}.progress-area{grid-column:1/-1;grid-row:2}.now .cover{width:38px;height:38px}.controls{gap:9px}.search button{padding:0 15px}}
+</style></head>
+<body><main class="app"><header class="top"><div class="brand">NOIR<span>.</span></div><div class="tag">Search · Stream · Download</div></header>
+<section class="hero"><h1>Find your<br><em>sound.</em></h1><p>Search tracks, artists and albums. Play. Download where permitted.</p><div class="search-wrap"><form class="search" id="searchForm" autocomplete="off"><input id="searchInput" autocomplete="off" placeholder="Track, artist or album…" aria-label="Search music" aria-controls="suggestions" aria-expanded="false"><button type="submit" id="searchBtn">SEARCH</button></form><div class="suggestions" id="suggestions" role="listbox" hidden></div></div><div class="hint">Search YouTube Music · previews and authorized downloads</div></section>
+<div class="head"><h2 id="listTitle">Discover</h2><span id="count">Ready</span></div><div class="filters" id="filters" hidden><button class="filter active" data-filter="all">All tracks</button><button class="filter" data-filter="download">MP3 downloads</button></div><section class="results" id="results"><div class="empty">Search for an artist, song or album to get started.</div></section><p class="status" id="status">NOIR searches YouTube Music for discovery. Playback uses YouTube’s embedded player; MP3 downloads remain limited to artist-authorized sources.</p></main>
+<div class="player"><div id="ytEmbed" hidden style="max-width:900px;margin:0 auto 8px;aspect-ratio:16/9;max-height:42vh"></div><div class="player-inner"><div class="now"><img class="cover" id="nowCover" alt="Cover"><div class="nowtext"><div class="nowtitle" id="nowTitle">Choose a track</div><div class="nowartist" id="nowArtist">NOIR Player</div></div></div><div class="controls"><button class="control" id="shuffleBtn" aria-label="Shuffle" title="Shuffle">⤨</button><button class="control" id="prevBtn" aria-label="Previous">⏮</button><button class="control main" id="toggleBtn" aria-label="Play">▶</button><button class="control" id="nextBtn" aria-label="Next">⏭</button><button class="control" id="repeatBtn" aria-label="Repeat mode" title="Repeat all">↻</button></div><div class="progress-area"><span class="time" id="elapsed">0:00</span><div class="bar" id="progress"><div class="fill" id="progressFill"></div></div><span class="time" id="total">0:00</span></div></div></div>
+<script>
+const $ = s => document.querySelector(s);
+let tracks = [], current = -1, query = '', activeFilter = 'all', searchController = null, searchSequence = 0, shuffleOn = false, repeatMode = 'all';
+const audio = new Audio(); audio.preload = 'none';
+let ytPlayer = null, ytApiPromise = null, ytCurrentId = null, ytReady = false;
+function loadYouTubeApi() {
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((resolve, reject) => {
+    if (window.YT && window.YT.Player) return resolve(window.YT);
+    const script = document.createElement('script'); script.src = 'https://www.youtube.com/iframe_api'; script.onerror = () => reject(new Error('YouTube player API failed to load')); document.head.appendChild(script);
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (previous) previous(); resolve(window.YT); };
+    setTimeout(() => reject(new Error('YouTube player API timeout')), 15000);
+  });
+  return ytApiPromise;
+}
+async function startYouTube(videoId) {
+  $('#ytEmbed').hidden = false;
+  try {
+    const YT = await loadYouTubeApi();
+    if (!ytPlayer) {
+      ytPlayer = new YT.Player('ytEmbed', { width: '100%', height: '100%', videoId, playerVars: { autoplay: 1, playsinline: 1, rel: 0 }, events: {
+        onReady: e => { ytReady = true; e.target.playVideo(); },
+        onStateChange: e => { if (window.YT && e.data === YT.PlayerState.PLAYING) $('#toggleBtn').textContent = '❚❚'; else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) $('#toggleBtn').textContent = '▶'; if (e.data === YT.PlayerState.ENDED) advanceOnEnded(); },
+        onError: () => { $('#status').textContent = 'This YouTube video cannot be played in the embedded player.'; $('#toggleBtn').textContent = '▶'; }
+      }});
+    } else if (ytReady) { ytPlayer.loadVideoById(videoId); }
+    ytCurrentId = videoId;
+  } catch (error) { $('#status').textContent = 'YouTube player could not be loaded. Open the track on YouTube instead.'; $('#toggleBtn').textContent = '▶'; }
+}
+let suggestTimer = null, suggestController = null, suggestItems = [], suggestIndex = -1, suggestSeq = 0;
+audio.addEventListener('timeupdate', updateProgress);
+audio.addEventListener('ended', advanceOnEnded);
+audio.addEventListener('play', () => $('#toggleBtn').textContent = '❚❚');
+audio.addEventListener('pause', () => $('#toggleBtn').textContent = '▶');
+function esc(s='') { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmt(sec) { if (!Number.isFinite(sec)) return '0:00'; return `${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,'0')}`; }
+function isDownloadable(t) { return !!(t.audiodownload_allowed && t.audiodownload && t.source === 'Jamendo'); }
+function render(list, label) {
+  const visible = activeFilter === 'download' ? list.filter(isDownloadable) : list;
+  $('#listTitle').textContent = label; $('#count').textContent = `${visible.length} results`;
+  $('#filters').hidden = !tracks.length;
+  const out = $('#results'); out.innerHTML = '';
+  if (!visible.length) { out.innerHTML = `<div class="empty">${activeFilter === 'download' ? 'No MP3 downloads are available for this search.' : 'No matches. Try another query.'}</div>`; return; }
+  visible.forEach((t, i) => {
+    const el = document.createElement('article'); el.className = 'row';
+    const cover = esc(t.album_image || t.image || '');
+    const canDownload = isDownloadable(t);
+    const year = t.release_year ? ` · ${esc(t.release_year)}` : '';
+    const genre = t.genre ? ` · ${esc(t.genre)}` : '';
+    const source = esc(t.source || 'Catalog');
+    const audioLabel = t.youtubeId ? 'YouTube Music' : (t.audio ? 'Preview available' : 'No preview');
+    el.innerHTML = `<img class="cover" loading="lazy" src="${cover}" alt="Album cover" onerror="this.onerror=null;this.removeAttribute('src');"> <div><div class="title">${esc(t.name || 'Untitled')}</div><div class="sub">${esc(t.artist_name || 'Unknown artist')} · ${esc(t.album_name || 'Single')}</div><div class="detail"><span class="source-pill">${source}</span>${year}${genre} · ${audioLabel}${canDownload ? ' · MP3 download' : ''}</div></div><div class="actions"><span class="duration">${fmt(Number(t.duration)||0)}</span><button class="btn play" title="Play" aria-label="Play" ${(t.audio || t.youtubeId) ? '' : 'disabled'}>▶</button>${canDownload ? '<button class="btn download" title="Download MP3 with tags and cover" aria-label="Download MP3">↓</button>' : ''}</div>`;
+    el.querySelector('.play').onclick = () => play(tracks.indexOf(t));
+    const dl = el.querySelector('.download'); if (dl) dl.onclick = () => downloadTrack(t, dl);
+    out.appendChild(el);
+  });
+}
+function closeSuggestions() { $('#suggestions').hidden = true; $('#searchInput').setAttribute('aria-expanded', 'false'); suggestIndex = -1; }
+function drawSuggestions(items) {
+  suggestItems = items || []; suggestIndex = -1;
+  const box = $('#suggestions'); box.innerHTML = '';
+  if (!suggestItems.length) return closeSuggestions();
+  suggestItems.forEach((item, index) => {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'suggestion'; button.setAttribute('role', 'option');
+    const cover = esc(item.cover || '');
+    button.innerHTML = `<img src="${cover}" alt="" loading="lazy" onerror="this.removeAttribute('src')"><div><div class="suggestion-title">${esc(item.title)}</div><div class="suggestion-sub">${esc(item.artist)} · ${esc(item.album)}</div></div>`;
+    button.addEventListener('mousedown', event => { event.preventDefault(); chooseSuggestion(index); });
+    box.appendChild(button);
+  });
+  box.hidden = false; $('#searchInput').setAttribute('aria-expanded', 'true');
+}
+function highlightSuggestion(index) {
+  suggestIndex = index;
+  [...$('#suggestions').children].forEach((el, i) => el.classList.toggle('active', i === index));
+}
+function chooseSuggestion(index) {
+  const item = suggestItems[index]; if (!item) return;
+  $('#searchInput').value = item.query; closeSuggestions(); search(item.query);
+}
+async function loadSuggestions(value) {
+  const q = value.trim(); const seq = ++suggestSeq;
+  if (suggestController) suggestController.abort();
+  if (q.length < 2) return closeSuggestions();
+  suggestController = new AbortController();
+  try {
+    const response = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`, { signal: suggestController.signal });
+    const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Suggestions failed');
+    if (seq !== suggestSeq || $('#searchInput').value.trim() !== q) return;
+    drawSuggestions(data.suggestions || []);
+  } catch (error) { if (error.name !== 'AbortError' && seq === suggestSeq) closeSuggestions(); }
+}
+async function search(q) {
+  if (!q.trim()) return; query = q.trim(); const thisSearch = ++searchSequence;
+  if (searchController) searchController.abort(); searchController = new AbortController();
+  $('#searchBtn').disabled = true; $('#searchBtn').textContent = '…'; $('#status').textContent = 'Searching music catalog…'; $('#count').textContent = 'Searching';
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: searchController.signal });
+    const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Search failed');
+    if (thisSearch !== searchSequence) return;
+    tracks = data.results || [];
+    activeFilter = 'all'; document.querySelectorAll('.filter').forEach(b => b.classList.toggle('active', b.dataset.filter === activeFilter));
+    render(tracks, `Search: ${query}`); const dlCount = tracks.filter(isDownloadable).length; const partial = (data.warnings || []).length ? ` Partial results: ${(data.warnings || []).join(', ')}.` : ''; $('#status').textContent = `Found ${tracks.length} matches across ${(data.catalogs || []).join(' + ') || 'available catalogs'}. ${dlCount} artist-authorized MP3 download${dlCount === 1 ? '' : 's'} available.${partial}`;
+  } catch (e) { if (e.name === 'AbortError' || thisSearch !== searchSequence) return; $('#results').innerHTML = `<div class="empty">${esc(e.message || 'Search connection failed. Try again.')}</div>`; $('#count').textContent = 'Error'; $('#status').textContent = 'Could not reach the catalog. Check your connection and try again.'; }
+  finally { if (thisSearch === searchSequence) { $('#searchBtn').disabled = false; $('#searchBtn').textContent = 'SEARCH'; } }
+}
+function play(i) {
+  const t = tracks[i]; if (!t?.audio && !t?.youtubeId) { $('#status').textContent = 'Playback is unavailable for this track.'; return; }
+  current = i;
+  if (t.youtubeId) { audio.pause(); audio.removeAttribute('src'); audio.load(); startYouTube(t.youtubeId); } else { $('#ytEmbed').hidden = true; if (ytPlayer && ytReady) ytPlayer.pauseVideo(); audio.src = t.audio; audio.play().catch(() => $('#status').textContent = 'Playback failed. Tap play again.'); }
+  $('#nowCover').src = t.album_image || t.image || ''; $('#nowCover').onerror = () => { $('#nowCover').removeAttribute('src'); }; $('#nowTitle').textContent = t.name || 'Track'; $('#nowArtist').textContent = t.artist_name || ''; $('#toggleBtn').textContent = '❚❚';
+  $('#total').textContent = fmt(Number(t.duration) || audio.duration); $('#status').textContent = t.youtubeId ? 'Playing through YouTube embed.' : 'Playing preview.';
+}
+function updateProgress() { const d = audio.duration || Number(tracks[current]?.duration) || 0; $('#elapsed').textContent = fmt(audio.currentTime || 0); $('#total').textContent = fmt(d); $('#progressFill').style.width = `${d ? Math.max(0, Math.min(100, audio.currentTime/d*100)) : 0}%`; }
+function next() { if (!tracks.length) return; if (shuffleOn && tracks.length > 1) { let pick = current; while (pick === current) pick = Math.floor(Math.random() * tracks.length); play(pick); return; } if (current < tracks.length - 1) play(current + 1); else if (repeatMode === 'all') play(0); else { $('#toggleBtn').textContent = '▶'; audio.pause(); if (ytPlayer && ytReady) ytPlayer.pauseVideo(); } }
+function prev() { if (!tracks.length) return; if (current > 0) play(current - 1); else if (repeatMode === 'all') play(tracks.length - 1); else play(0); }
+function advanceOnEnded() { if (repeatMode === 'one' && current >= 0) play(current); else next(); }
+function updatePlaybackModes() { $('#shuffleBtn').classList.toggle('active', shuffleOn); $('#shuffleBtn').setAttribute('aria-pressed', String(shuffleOn)); $('#repeatBtn').classList.toggle('active', repeatMode !== 'off'); $('#repeatBtn').textContent = repeatMode === 'one' ? '↻¹' : '↻'; $('#repeatBtn').title = repeatMode === 'off' ? 'Repeat off' : repeatMode === 'one' ? 'Repeat one' : 'Repeat all'; }
+function downloadTrack(t, button) {
+  if (t.source !== 'Jamendo' || !t.audiodownload_allowed || !t.audiodownload) {
+    $('#status').textContent = 'This catalog provides preview playback only. Downloads are available for artist-authorized Jamendo tracks.';
+    return;
+  }
+  // Let the browser handle the file transfer directly. This avoids buffering the
+  // entire MP3 in JS memory, which is especially helpful on Android devices.
+  if (button) { button.disabled = true; button.textContent = '…'; }
+  $('#status').textContent = 'Preparing MP3 with cover art and metadata…';
+  const a = document.createElement('a');
+  a.href = `/api/download/${encodeURIComponent(t.id)}`;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  $('#status').textContent = 'Download requested. The server will tag the MP3 and embed artwork when available.';
+  if (button) setTimeout(() => { button.disabled = false; button.textContent = '↓'; }, 2500);
+}
+$('#searchForm').addEventListener('submit', e => { e.preventDefault(); closeSuggestions(); search($('#searchInput').value); });
+$('#searchInput').addEventListener('input', () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(() => loadSuggestions($('#searchInput').value), 280); });
+$('#searchInput').addEventListener('keydown', e => { if ($('#suggestions').hidden) return; if (e.key === 'ArrowDown') { e.preventDefault(); highlightSuggestion(Math.min(suggestIndex + 1, suggestItems.length - 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); highlightSuggestion(Math.max(suggestIndex - 1, 0)); } else if (e.key === 'Enter' && suggestIndex >= 0) { e.preventDefault(); chooseSuggestion(suggestIndex); } else if (e.key === 'Escape') closeSuggestions(); });
+document.addEventListener('click', e => { if (!e.target.closest('.search-wrap')) closeSuggestions(); });
+$('#toggleBtn').onclick = () => { if (current >= 0 && tracks[current]?.youtubeId) { if (ytPlayer && ytReady) { const state = ytPlayer.getPlayerState(); if (state === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo(); else ytPlayer.playVideo(); } else play(current); return; } if (!audio.src) { if (current >= 0) play(current); else if (tracks.length) play(0); return; } audio.paused ? audio.play() : audio.pause(); };
+$('#nextBtn').onclick = next; $('#prevBtn').onclick = prev; $('#shuffleBtn').onclick = () => { shuffleOn = !shuffleOn; updatePlaybackModes(); }; $('#repeatBtn').onclick = () => { repeatMode = repeatMode === 'all' ? 'one' : repeatMode === 'one' ? 'off' : 'all'; updatePlaybackModes(); }; updatePlaybackModes();
+document.querySelectorAll('.filter').forEach(btn => btn.addEventListener('click', () => { activeFilter = btn.dataset.filter; document.querySelectorAll('.filter').forEach(b => b.classList.toggle('active', b === btn)); render(tracks, `Search: ${query}`); }));
+$('#progress').onclick = e => { if (!audio.duration) return; const r = e.currentTarget.getBoundingClientRect(); audio.currentTime = Math.max(0, Math.min(1, (e.clientX-r.left)/r.width)) * audio.duration; };
+</script></body></html>
