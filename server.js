@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { embedId3v23, imageMime, isMp3 } from './id3.js';
 import { trackFingerprint, rankTracks } from './search-utils.js';
+import { Quality, Ytdl, chooseFormat } from '@distube/ytdl-core';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -11,6 +12,9 @@ const JAMENDO_CLIENT_ID = process.env.JAMENDO_CLIENT_ID || '709fa152';
 const SEARCH_CACHE_TTL = 60_000;
 const searchCache = new Map();
 const rateBuckets = new Map();
+const ytdlClient = new Ytdl({ lang: 'en', country: 'US' });
+const streamInfoCache = new Map();
+const STREAM_CACHE_TTL = 10 * 60 * 1000;
 
 
 function sendJson(res, status, data) {
@@ -56,6 +60,19 @@ async function jamendo(params) {
   if (data.headers?.status !== 'success') throw new Error(data.headers?.error_message || 'Jamendo catalog error');
   return data.results || [];
 }
+async function itunesSearch(query) {
+  const url = new URL('https://itunes.apple.com/search');
+  url.searchParams.set('term', query); url.searchParams.set('entity', 'song'); url.searchParams.set('limit', '25'); url.searchParams.set('media', 'music');
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) throw new Error(`iTunes returned ${response.status}`);
+  const data = await response.json();
+  return (data.results || []).map(t => ({
+    id: `itunes-${t.trackId}`, source: 'iTunes Preview', name: t.trackName, artist_name: t.artistName,
+    album_name: t.collectionName || 'Single', album_image: (t.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+    duration: Math.round((t.trackTimeMillis || 0) / 1000), audio: t.previewUrl || null, preview_available: Boolean(t.previewUrl),
+    audiodownload_allowed: false, audiodownload: null, release_year: t.releaseDate ? String(t.releaseDate).slice(0, 4) : null, genre: t.primaryGenreName || null
+  }));
+}
 const YTM_SEARCH_URL = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
 async function youtubeMusicSearch(query) {
   const body = { query, context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20261120.01.00', hl: 'en', gl: 'US' } } };
@@ -92,24 +109,23 @@ async function suggestApi(req, res, query) {
   if (!rateLimit(req, res, 'suggest', 45)) return;
   const q = cleanQuery(query);
   if (q.length < 2) return sendJson(res, 200, { suggestions: [] });
-  const key = `suggest:ytm:${q.toLowerCase()}`;
+  const key = `suggest:${q.toLowerCase()}`;
   const cached = getCached(key);
   if (cached) return sendJson(res, 200, { suggestions: cached, cached: true, catalogs: ['YouTube Music'] });
   try {
     const tracks = await youtubeMusicSearch(q);
     const suggestions = tracks.slice(0, 7).map(track => ({
-      title: track.name,
-      artist: track.artist_name,
-      album: track.album_name,
-      cover: track.album_image,
+      title: String(track.name || ''),
+      artist: String(track.artist_name || ''),
+      album: String(track.album_name || 'YouTube Music'),
+      cover: String(track.album_image || ''),
       source: 'YouTube Music',
-      query: `${track.name} ${track.artist_name}`.trim()
+      query: `${track.name || ''} ${track.artist_name || ''}`.trim()
     }));
     setCached(key, suggestions);
-    return sendJson(res, 200, { suggestions, catalogs: ['YouTube Music'] });
+    sendJson(res, 200, { suggestions, catalogs: ['YouTube Music'] });
   } catch (error) {
-    console.error('YouTube Music suggestions failed:', error?.message || error);
-    return sendJson(res, 502, { error: 'YouTube Music search is temporarily unavailable. Try again shortly.' });
+    sendJson(res, 502, { error: 'YouTube Music suggestions are temporarily unavailable.' });
   }
 }
 async function searchApi(req, res, query) {
@@ -121,14 +137,86 @@ async function searchApi(req, res, query) {
   if (cached) return sendJson(res, 200, { results: cached, cached: true, catalogs: ['YouTube Music'] });
   try {
     const results = await youtubeMusicSearch(q);
-    if (!results.length) return sendJson(res, 200, { results: [], catalogs: ['YouTube Music'], warnings: [] });
     setCached(key, results);
-    return sendJson(res, 200, { results, cached: false, catalogs: ['YouTube Music'], warnings: [] });
+    sendJson(res, 200, { results, cached: false, catalogs: ['YouTube Music'], warnings: [] });
   } catch (error) {
     console.error('YouTube Music search failed:', error?.message || error);
-    return sendJson(res, 502, { error: 'YouTube Music search is temporarily unavailable. Try again shortly.' });
+    sendJson(res, 502, { error: 'YouTube Music is temporarily unavailable. Please try again.' });
   }
 }
+async function getYouTubeAudioInfo(videoId) {
+  const cached = streamInfoCache.get(videoId);
+  if (cached && Date.now() - cached.createdAt < STREAM_CACHE_TTL) return cached;
+  const info = await ytdlClient.getInfo(videoId, { signal: AbortSignal.timeout(20_000) });
+  const format = chooseFormat(info.formats, {
+    quality: Quality.HighestAudio,
+    filter: { hasAudio: true, hasVideo: false }
+  });
+  if (!format || format.isDrm || format.isOtf || !format.hasAudio) throw new Error('No compatible audio format is available.');
+  const entry = { info, format, createdAt: Date.now() };
+  streamInfoCache.set(videoId, entry);
+  if (streamInfoCache.size > 100) streamInfoCache.delete(streamInfoCache.keys().next().value);
+  return entry;
+}
+function parseByteRange(header, total) {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match || (!match[1] && !match[2])) return { invalid: true };
+  let start, end;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0 || !total) return { invalid: true };
+    start = Math.max(0, total - suffix); end = total - 1;
+  } else {
+    start = Number(match[1]); end = match[2] ? Number(match[2]) : (total ? total - 1 : undefined);
+  }
+  if (!Number.isSafeInteger(start) || start < 0 || (end !== undefined && (!Number.isSafeInteger(end) || end < start))) return { invalid: true };
+  if (total && (start >= total || end >= total)) return { invalid: true };
+  return { start, end };
+}
+async function youtubeStreamApi(req, res, videoId) {
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return sendJson(res, 400, { error: 'Invalid YouTube video ID.' });
+  if (!rateLimit(req, res, 'yt-stream', 30)) return;
+  let stream;
+  try {
+    const { info, format } = await getYouTubeAudioInfo(videoId);
+    const total = Number(format.contentLength) || null;
+    const range = parseByteRange(req.headers.range, total);
+    if (range?.invalid) {
+      if (total) { res.writeHead(416, { 'Content-Range': `bytes */${total}`, 'Accept-Ranges': 'bytes' }); return res.end(); }
+      return sendJson(res, 416, { error: 'This audio format does not support byte-range seeking.' });
+    }
+    const mimeType = (format.mimeType || 'audio/webm').split(';')[0];
+    const headers = {
+      'Content-Type': mimeType,
+      'Accept-Ranges': total ? 'bytes' : 'none',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff'
+    };
+    if (range && total) {
+      const end = range.end ?? total - 1;
+      headers['Content-Range'] = `bytes ${range.start}-${end}/${total}`;
+      headers['Content-Length'] = end - range.start + 1;
+      res.writeHead(206, headers);
+      stream = ytdlClient.download(info, { format, range: { start: range.start, end } });
+    } else {
+      if (total) headers['Content-Length'] = total;
+      res.writeHead(200, headers);
+      stream = ytdlClient.download(info, { format });
+    }
+    res.on('close', () => { if (!res.writableEnded) stream?.destroy(); });
+    stream.on('error', error => {
+      console.error('YouTube audio stream failed:', error?.message || error);
+      if (!res.headersSent) sendJson(res, 502, { error: 'YouTube could not provide this audio stream. Try another result.' });
+      else res.destroy(error);
+    });
+    stream.pipe(res);
+  } catch (error) {
+    console.error('YouTube stream setup failed:', error?.message || error);
+    if (!res.headersSent) sendJson(res, 502, { error: 'Could not start this YouTube audio stream. The video may be unavailable or restricted.' });
+  }
+}
+
 const JAMENDO_AUDIO_HOSTS = ['jamendo.com'];
 const JAMENDO_IMAGE_HOSTS = ['jamendo.com', 'imgjam.com'];
 function hostAllowed(host, domains) { return domains.some(d => host === d || host.endsWith(`.${d}`)); }
@@ -200,8 +288,9 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname.startsWith('/api/')) { res.writeHead(405); return res.end(); }
       return await serveStatic(req, res, url.pathname, true);
     }
-    if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'NOIR', version: '0.6.0' });
+    if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'NOIR', version: '0.5.0' });
     if (url.pathname === '/api/search') return await searchApi(req, res, url.searchParams.get('q'));
+    const streamMatch = url.pathname.match(/^\/api\/stream\/([^/]+)$/); if (streamMatch) return await youtubeStreamApi(req, res, streamMatch[1]);
     if (url.pathname === '/api/suggest') return await suggestApi(req, res, url.searchParams.get('q'));
     const match = url.pathname.match(/^\/api\/download\/([^/]+)$/); if (match) return await downloadApi(req, res, match[1]);
     await serveStatic(req, res, url.pathname);
