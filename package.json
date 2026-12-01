@@ -1,21 +1,13 @@
 {
-  "name": "sound-music-web",
-  "private": true,
-  "version": "1.0.0",
+  "name": "noir-music-search",
+  "version": "0.5.1",
+  "description": "NOIR YouTube Music search and player",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc -b && vite build", "preview": "vite preview" },
+  "scripts": {"start": "node server.js", "test": "node --test"},
+  "engines": {"node": ">=22.22.2"},
   "dependencies": {
-    "@breezystack/lamejs": "^1.2.7",
-    "jszip": "^3.10.1",
-    "lucide-react": "^0.468.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.3",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.10"
+    "@distube/ytdl-core": "^5.2.1",
+    "express": "^4.21.2",
+    "youtubei.js": "latest"
   }
 }
